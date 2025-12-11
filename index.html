@@ -400,7 +400,71 @@
             66% { transform: translateY(10px) rotate(240deg); }
         }
 
-        /* Responsive */
+        /* Mobile Menu */
+        .mobile-menu-toggle {
+            display: none;
+            background: none;
+            border: none;
+            color: #ffffff;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .mobile-menu {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 100%;
+            height: 100vh;
+            background: rgba(12, 12, 12, 0.98);
+            backdrop-filter: blur(20px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: right 0.3s ease;
+            z-index: 1001;
+        }
+
+        .mobile-menu.active {
+            right: 0;
+        }
+
+        .mobile-menu .nav-links {
+            flex-direction: column;
+            gap: 40px;
+            text-align: center;
+        }
+
+        .mobile-menu .nav-links a {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .mobile-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            color: #ffffff;
+            font-size: 2rem;
+            cursor: pointer;
+        }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 1200px) {
+            .projects {
+                padding: 100px 30px;
+            }
+            
+            .projects-grid {
+                grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+                gap: 30px;
+            }
+        }
+
         @media (max-width: 768px) {
             .header {
                 padding: 15px 20px;
@@ -410,22 +474,239 @@
                 display: none;
             }
             
+            .mobile-menu-toggle {
+                display: block;
+            }
+            
+            .hero h1 {
+                font-size: clamp(2.5rem, 10vw, 4rem);
+                line-height: 1.1;
+            }
+            
+            .hero p {
+                font-size: 1.1rem;
+                padding: 0 10px;
+            }
+            
+            .cta-button {
+                padding: 12px 30px;
+                font-size: 1rem;
+            }
+            
             .projects {
                 padding: 80px 20px;
             }
             
+            .section-title {
+                font-size: 2.5rem;
+            }
+            
+            .section-subtitle {
+                font-size: 1.1rem;
+                padding: 0 10px;
+            }
+            
             .projects-grid {
                 grid-template-columns: 1fr;
-                gap: 30px;
+                gap: 25px;
+                margin-top: 40px;
             }
             
             .project-card {
-                padding: 25px;
+                padding: 25px 20px;
+                margin: 0 5px;
+            }
+            
+            .project-icon {
+                width: 60px;
+                height: 60px;
+                font-size: 2rem;
+            }
+            
+            .project-title {
+                font-size: 1.5rem;
+            }
+            
+            .project-description {
+                font-size: 0.95rem;
+            }
+            
+            .project-features {
+                margin-bottom: 20px;
+            }
+            
+            .project-features li {
+                font-size: 0.85rem;
+            }
+            
+            .modal-content {
+                width: 98%;
+                height: 95%;
+                margin: 10px;
+                border-radius: 15px;
+            }
+            
+            .modal-header {
+                padding: 15px 20px;
+            }
+            
+            .modal-title {
+                font-size: 1.2rem;
+            }
+            
+            .modal-iframe {
+                height: calc(100% - 60px);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header {
+                padding: 12px 15px;
+            }
+            
+            .logo {
+                font-size: 1.5rem;
+            }
+            
+            .hero {
+                padding: 0 15px;
+            }
+            
+            .hero h1 {
+                font-size: clamp(2rem, 12vw, 3.5rem);
+                margin-bottom: 15px;
+            }
+            
+            .hero p {
+                font-size: 1rem;
+                margin-bottom: 30px;
+            }
+            
+            .cta-button {
+                padding: 10px 25px;
+                font-size: 0.95rem;
+            }
+            
+            .projects {
+                padding: 60px 15px;
+            }
+            
+            .section-title {
+                font-size: 2rem;
+                margin-bottom: 15px;
+            }
+            
+            .section-subtitle {
+                font-size: 1rem;
+                margin-bottom: 50px;
+            }
+            
+            .project-card {
+                padding: 20px 15px;
+                margin: 0;
+                border-radius: 15px;
+            }
+            
+            .project-icon {
+                width: 50px;
+                height: 50px;
+                font-size: 1.8rem;
+                margin-bottom: 20px;
+            }
+            
+            .project-title {
+                font-size: 1.3rem;
+                margin-bottom: 12px;
+            }
+            
+            .project-description {
+                font-size: 0.9rem;
+                margin-bottom: 20px;
+            }
+            
+            .project-features li {
+                font-size: 0.8rem;
+                padding: 3px 0;
+            }
+            
+            .project-button {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+            }
+            
+            .modal-content {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                border-radius: 0;
+            }
+            
+            .modal-header {
+                padding: 12px 15px;
+            }
+            
+            .modal-title {
+                font-size: 1.1rem;
+            }
+            
+            .close-button {
+                font-size: 1.3rem;
+            }
+        }
+
+        /* Touch-friendly interactions */
+        @media (hover: none) and (pointer: coarse) {
+            .project-card:hover {
+                transform: none;
+            }
+            
+            .project-card:active {
+                transform: scale(0.98);
+            }
+            
+            .cta-button:hover {
+                transform: none;
+            }
+            
+            .cta-button:active {
+                transform: scale(0.95);
+            }
+            
+            .project-button:hover {
+                transform: none;
+                background: rgba(79, 172, 254, 0.2);
+            }
+            
+            .project-button:active {
+                transform: scale(0.95);
             }
         }
     </style>
 </head>
 <body>
+    <!-- Header -->
+    <header class="header">
+        <nav class="nav">
+            <div class="logo">3D Portfolio</div>
+            <ul class="nav-links">
+                <li><a href="#home">Home</a></li>
+                <li><a href="#projects">Projects</a></li>
+                <li><a href="#about">About</a></li>
+            </ul>
+            <button class="mobile-menu-toggle" id="mobileMenuToggle">☰</button>
+        </nav>
+    </header>
+
+    <!-- Mobile Menu -->
+    <div class="mobile-menu" id="mobileMenu">
+        <button class="mobile-close" id="mobileClose">×</button>
+        <ul class="nav-links">
+            <li><a href="#home">Home</a></li>
+            <li><a href="#projects">Projects</a></li>
+            <li><a href="#about">About</a></li>
+        </ul>
+    </div>
+
     <!-- Hero Section -->
     <section class="hero" id="home">
         <div class="particles" id="particles"></div>
@@ -651,6 +932,39 @@
             });
         }
 
+        // Mobile Menu functionality
+        function setupMobileMenu() {
+            const mobileMenuToggle = document.getElementById('mobileMenuToggle');
+            const mobileMenu = document.getElementById('mobileMenu');
+            const mobileClose = document.getElementById('mobileClose');
+            const mobileLinks = mobileMenu.querySelectorAll('a');
+
+            function openMobileMenu() {
+                mobileMenu.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeMobileMenu() {
+                mobileMenu.classList.remove('active');
+                document.body.style.overflow = 'auto';
+            }
+
+            mobileMenuToggle.addEventListener('click', openMobileMenu);
+            mobileClose.addEventListener('click', closeMobileMenu);
+
+            // Close menu when clicking on a link
+            mobileLinks.forEach(link => {
+                link.addEventListener('click', closeMobileMenu);
+            });
+
+            // Close menu when clicking outside
+            mobileMenu.addEventListener('click', function(e) {
+                if (e.target === mobileMenu) {
+                    closeMobileMenu();
+                }
+            });
+        }
+
         // Initialize everything when DOM is loaded
         document.addEventListener('DOMContentLoaded', function() {
             createParticles();
@@ -658,28 +972,35 @@
             setupProjectModal();
             setupHeaderScroll();
             setupScrollAnimations();
+            setupMobileMenu();
+            setupHoverEffects();
         });
 
-        // Add some interactive hover effects
-        document.addEventListener('mousemove', function(e) {
-            const cards = document.querySelectorAll('.project-card');
-            cards.forEach(card => {
-                const rect = card.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                
-                if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) {
-                    const centerX = rect.width / 2;
-                    const centerY = rect.height / 2;
-                    const rotateX = (y - centerY) / 10;
-                    const rotateY = (centerX - x) / 10;
-                    
-                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-10px) scale(1.02)`;
-                } else {
-                    card.style.transform = '';
-                }
-            });
-        });
+        // Add interactive hover effects (desktop only)
+        function setupHoverEffects() {
+            // Only enable on devices with hover capability (desktop)
+            if (window.matchMedia('(hover: hover)').matches) {
+                document.addEventListener('mousemove', function(e) {
+                    const cards = document.querySelectorAll('.project-card');
+                    cards.forEach(card => {
+                        const rect = card.getBoundingClientRect();
+                        const x = e.clientX - rect.left;
+                        const y = e.clientY - rect.top;
+                        
+                        if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) {
+                            const centerX = rect.width / 2;
+                            const centerY = rect.height / 2;
+                            const rotateX = (y - centerY) / 10;
+                            const rotateY = (centerX - x) / 10;
+                            
+                            card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-10px) scale(1.02)`;
+                        } else {
+                            card.style.transform = '';
+                        }
+                    });
+                });
+            }
+        }
     </script>
 </body>
 </html>
