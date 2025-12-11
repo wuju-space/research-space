@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Terrain & Anomaly Tracker</title>
+    <style>
+        /* --- BASE STYLES --- */
+        body { 
+            margin: 0; overflow: hidden; background-color: #050505; 
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        canvas { display: block; }
+        
+        /* Cursor States */
+        body.clickable-hover { cursor: pointer; }
+        body.focus-mode canvas { cursor: default; }
+
+        /* --- UI: EXISTING SIDEBAR (For Floating Objects) --- */
+        #ui-sidebar {
+            position: absolute; top: 20px; right: 20px; width: 220px;
+            padding: 20px; background: rgba(20, 20, 30, 0.8);
+            color: #eee; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+            opacity: 0; transform: translateX(30px); pointer-events: none;
+            z-index: 10;
+        }
+        #ui-sidebar.active { opacity: 1; transform: translateX(0); }
+        .data-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
+        .label { color: #888; font-weight: 600; }
+        .value { color: #fff; font-family: monospace;}
+        #sidebar-name { margin: 0 0 15px 0; color: #4db8ff; font-weight: 300; font-size: 1.4rem;}
+
+        /* --- UI: NEW TERRAIN MODAL (For Ground Markers) --- */
+        #terrain-modal {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            width: 300px;
+            background: rgba(10, 15, 10, 0.95);
+            border: 1px solid #4dff88; /* Green theme for terrain */
+            box-shadow: 0 0 30px rgba(77, 255, 136, 0.2);
+            padding: 25px;
+            border-radius: 8px;
+            color: #eee;
+            opacity: 0; pointer-events: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 20;
+            text-align: center;
+        }
+        #terrain-modal.active {
+            opacity: 1; pointer-events: auto;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        #terrain-modal h2 { margin-top: 0; color: #4dff88; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 2px; }
+        #terrain-modal p { color: #aaa; font-size: 0.9rem; line-height: 1.5; }
+        .modal-close {
+            margin-top: 15px; padding: 8px 20px;
+            background: transparent; border: 1px solid #4dff88; color: #4dff88;
+            cursor: pointer; text-transform: uppercase; font-size: 0.8rem;
+            transition: 0.2s;
+        }
+        .modal-close:hover { background: #4dff88; color: #000; }
+
+        /* --- UI: FOCUS OVERLAY (Double Click) --- */
+        #full-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; justify-content: flex-start; align-items: center;
+            pointer-events: none; 
+            opacity: 0; transition: opacity 0.5s ease;
+            background: radial-gradient(circle at center, transparent 30%, rgba(0,0,0,0.8) 80%);
+            z-index: 15;
+        }
+        #full-overlay.active { opacity: 1; pointer-events: auto; }
+        #overlay-content {
+            width: 40%; max-width: 500px; margin-left: 5%;
+            padding: 40px; background: rgba(10, 10, 15, 0.9);
+            border-left: 4px solid #4db8ff; border-radius: 0 12px 12px 0;
+            color: #eee; transform: translateX(-50px); transition: transform 0.5s ease;
+        }
+        #full-overlay.active #overlay-content { transform: translateX(0); }
+        #overlay-title { font-size: 2.5rem; color: #4db8ff; margin-bottom: 10px; }
+        #overlay-desc { line-height: 1.6; font-size: 1.1rem; color: #ccc; }
+        #close-btn {
+            margin-top: 30px; padding: 10px 25px;
+            background: transparent; border: 2px solid #4db8ff; color: #4db8ff;
+            font-size: 1rem; cursor: pointer; border-radius: 30px; transition: all 0.2s;
+        }
+        #close-btn:hover { background: #4db8ff; color: #000; }
+
+        #instructions {
+            position: absolute; bottom: 20px; width: 100%; text-align: center;
+            color: rgba(255,255,255,0.4); pointer-events: none; user-select: none;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-sidebar">
+        <h2 id="sidebar-name">Object Name</h2>
+        <div class="data-row"><span class="label">Type:</span><span class="value" id="sb-type">---</span></div>
+        <div class="data-row"><span class="label">Velocity:</span><span class="value" id="sb-vel">---</span></div>
+    </div>
+
+    <div id="terrain-modal">
+        <h2 id="tm-title">Sector Alpha</h2>
+        <p id="tm-desc">Geological data indicates high concentrations of rare minerals.</p>
+        <div class="data-row" style="margin-top:15px; border-top:1px solid #333; padding-top:10px;">
+            <span class="label">Coords:</span><span class="value" id="tm-coords">12, 45</span>
+        </div>
+        <button class="modal-close" id="tm-close">Close Transmission</button>
+    </div>
+
+    <div id="full-overlay">
+        <div id="overlay-content">
+            <h1 id="overlay-title">Anomaly Detected</h1>
+            <p id="overlay-desc">Detailed analysis of this object indicates unique geometric properties.</p>
+            <button id="close-btn">DISMISS FOCUS</button>
+        </div>
+    </div>
+
+    <div id="instructions">
+        Click <b>Green Beacons</b> for terrain data. <br>
+        Click <b>Floating Objects</b> for stats. Double-click to Focus.
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- GLOBAL STATE ---
+        let isFocusMode = false;
+        let activeFocusObject = null;
+        const defaultCameraPos = new THREE.Vector3(0, 10, 40); // Lifted camera slightly
+        const targetCameraPos = new THREE.Vector3().copy(defaultCameraPos);
+        const bounds = 15; 
+
+        // --- SETUP ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050505, 0.012);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.copy(defaultCameraPos);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.enablePan = false;
+        controls.maxDistance = 60;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05; // Prevent going below ground
+
+        // --- LIGHTING ---
+        const ambientLight = new THREE.AmbientLight(0x404040, 1);
+        scene.add(ambientLight);
+        
+        const mainLight = new THREE.DirectionalLight(0xffffff, 1.5);
+        mainLight.position.set(20, 50, 20);
+        mainLight.castShadow = true;
+        scene.add(mainLight);
+
+        const blueLight = new THREE.PointLight(0x0088ff, 3, 50);
+        blueLight.position.set(-10, 10, -10);
+        scene.add(blueLight);
+
+        // --- GROUPS & ARRAYS ---
+        const floatingObjects = []; // The moving shapes
+        const terrainMarkers = [];  // The stationary beacons
+        
+        // --- 1. TERRAIN GENERATION ---
+        function createTerrain() {
+            // High segment count for detail
+            const geometry = new THREE.PlaneGeometry(120, 120, 64, 64);
+            
+            // Randomize vertices to create mountains/valleys
+            const count = geometry.attributes.position.count;
+            for (let i = 0; i < count; i++) {
+                const x = geometry.attributes.position.getX(i);
+                const y = geometry.attributes.position.getY(i);
+                // Create a "valley" in the middle (where floating objects are) by keeping Z low near 0,0
+                const dist = Math.sqrt(x*x + y*y);
+                const heightFactor = Math.max(0, (dist - 15) / 10); // Flat center, bumpy edges
+                
+                let z = (Math.random() - 0.5) * 4 * heightFactor;
+                
+                // Add some Perlin-like noise (simplified here with Math.sin)
+                z += Math.sin(x * 0.2) * Math.cos(y * 0.2) * 2;
+
+                geometry.attributes.position.setZ(i, z);
+            }
+            geometry.computeVertexNormals();
+
+            // Low Poly Look Material
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x1a1a1a,
+                roughness: 0.9,
+                metalness: 0.2,
+                flatShading: true, // Key for low-poly look
+                wireframe: false
+            });
+
+            const terrain = new THREE.Mesh(geometry, material);
+            terrain.rotation.x = -Math.PI / 2;
+            terrain.position.y = -20; // Move it down below the floating objects
+            scene.add(terrain);
+
+            // Add a Grid Helper for sci-fi feel
+            const grid = new THREE.GridHelper(120, 60, 0x333333, 0x111111);
+            grid.position.y = -19.9; // Just above terrain base
+            scene.add(grid);
+
+            return terrain;
+        }
+        
+        const terrainMesh = createTerrain();
+
+        // --- 2. TERRAIN MARKERS (BEACONS) ---
+        function addBeacon(x, z, name, description) {
+            // Geometry: A glowing cylinder
+            const geometry = new THREE.CylinderGeometry(0.2, 0.8, 4, 8);
+            const material = new THREE.MeshStandardMaterial({ 
+                color: 0x4dff88, 
+                emissive: 0x00aa44,
+                emissiveIntensity: 2,
+                roughness: 0.2
+            });
+            const beacon = new THREE.Mesh(geometry, material);
+
+            // Find height at this X/Z on the terrain (Simplified logic)
+            // Ideally we use Raycaster down, but here we just estimate based on terrain Y pos
+            beacon.position.set(x, -18, z); // -18 floats slightly above the -20 base
+            
+            beacon.userData = { isMarker: true, name: name, desc: description };
+            
+            scene.add(beacon);
+            terrainMarkers.push(beacon);
+
+            // Add a little light to it
+            const light = new THREE.PointLight(0x4dff88, 2, 10);
+            light.position.set(0, 2, 0);
+            beacon.add(light);
+        }
+
+        addBeacon(25, 25, "Sector Alpha", "Rich veins of titanium detected.");
+        addBeacon(-30, 15, "Outpost Delta", "Abandoned telemetry station.");
+        addBeacon(10, -35, "Site X-9", "Unknown energy signature emanating from below.");
+
+        // --- 3. FLOATING OBJECT GENERATION ---
+        const materialBase = new THREE.MeshStandardMaterial({ 
+            roughness: 0.3, metalness: 0.6, envMapIntensity: 1.5
+        });
+
+        const geometries = [
+            new THREE.IcosahedronGeometry(1.5, 0),
+            new THREE.TorusKnotGeometry(1, 0.3, 64, 8),
+            new THREE.OctahedronGeometry(1.5)
+        ];
+
+        for (let i = 0; i < 10; i++) {
+            const geo = geometries[Math.floor(Math.random() * geometries.length)];
+            const mat = materialBase.clone();
+            mat.color.setHSL(Math.random(), 0.8, 0.5);
+            mat.emissive.setHSL(Math.random(), 0.8, 0.2);
+
+            const mesh = new THREE.Mesh(geo, mat);
+            
+            // Random Position (Higher up, between -10 and 10 Y)
+            mesh.position.set(
+                (Math.random() - 0.5) * bounds * 2,
+                (Math.random() - 0.5) * 20 + 5, 
+                (Math.random() - 0.5) * bounds * 2
+            );
+            
+            mesh.scale.setScalar(0.8 + Math.random() * 0.5);
+
+            const speed = 0.05 + Math.random() * 0.08;
+            mesh.userData = {
+                name: `Entity ${100 + i}`,
+                type: geo.type.replace('Geometry',''),
+                isFloating: true,
+                velocity: new THREE.Vector3(
+                    (Math.random() - 0.5) * speed,
+                    (Math.random() - 0.5) * speed,
+                    (Math.random() - 0.5) * speed
+                ),
+                rotationSpeed: (Math.random() - 0.5) * 0.04
+            };
+
+            scene.add(mesh);
+            floatingObjects.push(mesh);
+        }
+
+        // Particle Dust
+        const pGeo = new THREE.BufferGeometry();
+        const pPos = new Float32Array(1500 * 3);
+        for(let i=0; i<4500; i++) pPos[i] = (Math.random()-0.5)*120;
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({color:0x555555, size:0.2})));
+
+        // --- INTERACTION LOGIC ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2(999,999);
+        
+        // UI References
+        const uiSidebar = document.getElementById('ui-sidebar');
+        const terrainModal = document.getElementById('terrain-modal');
+        const fullOverlay = document.getElementById('full-overlay');
+        const closeFocusBtn = document.getElementById('close-btn');
+        const closeTerrainBtn = document.getElementById('tm-close');
+
+        // Combine arrays for raycasting check
+        function getAllClickables() {
+            return [...floatingObjects, ...terrainMarkers];
+        }
+
+        function getIntersects(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            return raycaster.intersectObjects(getAllClickables());
+        }
+
+        // 1. HOVER
+        window.addEventListener('pointermove', (event) => {
+            if(isFocusMode) return;
+            const intersects = getIntersects(event);
+            document.body.classList.toggle('clickable-hover', intersects.length > 0);
+        });
+
+        // 2. SINGLE CLICK (Smart Handling)
+        window.addEventListener('click', (event) => {
+            // Ignore if clicking UI buttons
+            if(event.target.tagName === 'BUTTON') return;
+            if(isFocusMode) return; 
+
+            const intersects = getIntersects(event);
+            
+            if (intersects.length > 0) {
+                const object = intersects[0].object;
+                const data = object.userData;
+
+                if (data.isFloating) {
+                    // It's a floating object -> Show Sidebar
+                    terrainModal.classList.remove('active'); // Close terrain modal
+                    
+                    document.getElementById('sidebar-name').textContent = data.name;
+                    document.getElementById('sb-type').textContent = data.type;
+                    const speed = data.velocity.length() * 100;
+                    document.getElementById('sb-vel').textContent = speed.toFixed(1) + " m/s";
+                    uiSidebar.classList.add('active');
+                
+                } else if (data.isMarker) {
+                    // It's a terrain marker -> Show Terrain Modal
+                    uiSidebar.classList.remove('active'); // Close sidebar
+                    
+                    document.getElementById('tm-title').textContent = data.name;
+                    document.getElementById('tm-desc').textContent = data.desc;
+                    document.getElementById('tm-coords').textContent = `${object.position.x.toFixed(0)}, ${object.position.z.toFixed(0)}`;
+                    terrainModal.classList.add('active');
+                }
+            } else {
+                // Clicked Empty Space -> Close All non-focus UIs
+                uiSidebar.classList.remove('active');
+                terrainModal.classList.remove('active');
+            }
+        });
+
+        // 3. DOUBLE CLICK (Only for floating objects)
+        window.addEventListener('dblclick', (event) => {
+            const intersects = getIntersects(event);
+            if (intersects.length > 0) {
+                const obj = intersects[0].object;
+                if(obj.userData.isFloating) {
+                    enterFocusMode(obj);
+                    // Also close terrain modal if open
+                    terrainModal.classList.remove('active'); 
+                }
+            }
+        });
+
+        // Close Buttons
+        closeFocusBtn.addEventListener('click', exitFocusMode);
+        closeTerrainBtn.addEventListener('click', () => {
+            terrainModal.classList.remove('active');
+        });
+
+        // --- STATE TRANSITION FUNCTIONS ---
+        function enterFocusMode(object) {
+            isFocusMode = true;
+            activeFocusObject = object;
+            document.body.classList.add('focus-mode');
+            uiSidebar.classList.remove('active');
+            fullOverlay.classList.add('active');
+            
+            document.getElementById('overlay-title').textContent = "Analyzing: " + object.userData.name;
+            gsap.to(ambientLight, { intensity: 0.1, duration: 1 });
+
+            const offset = new THREE.Vector3(0, 0, 6);
+            offset.applyQuaternion(object.quaternion); 
+            targetCameraPos.copy(object.position).add(offset);
+            controls.enabled = false; 
+        }
+
+        function exitFocusMode() {
+            isFocusMode = false;
+            activeFocusObject = null;
+            document.body.classList.remove('focus-mode');
+            fullOverlay.classList.remove('active');
+            
+            gsap.to(ambientLight, { intensity: 1, duration: 0.8 });
+            targetCameraPos.copy(defaultCameraPos);
+            controls.enabled = true;
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- ANIMATION LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+            camera.position.lerp(targetCameraPos, 0.05);
+            
+            if (isFocusMode && activeFocusObject) {
+                 camera.lookAt(activeFocusObject.position);
+            } else {
+                 controls.update();
+            }
+
+            // Animate Floating Objects
+            floatingObjects.forEach(obj => {
+                obj.rotation.x += obj.userData.rotationSpeed;
+                obj.rotation.y += obj.userData.rotationSpeed;
+
+                if (!isFocusMode) {
+                    obj.position.add(obj.userData.velocity);
+                    // Bounding Box Logic
+                    if (obj.position.x > bounds || obj.position.x < -bounds) obj.userData.velocity.x *= -1;
+                    if (obj.position.y > 15 || obj.position.y < -5) obj.userData.velocity.y *= -1; // Adjusted Y bounds
+                    if (obj.position.z > bounds || obj.position.z < -bounds) obj.userData.velocity.z *= -1;
+                }
+            });
+
+            // Animate Markers (Simple pulse or rotation)
+            terrainMarkers.forEach(marker => {
+                marker.rotation.y += 0.02;
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        // Init GSAP
+        const gsapScript = document.createElement('script');
+        gsapScript.src = "https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js";
+        document.head.appendChild(gsapScript);
+        gsapScript.onload = () => { animate(); };
+
+    </script>
+</body>
+</html>
